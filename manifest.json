@@ -1,11 +1,15 @@
 {
   "manifest_version": 3,
-  "name": "KakemPOC Extension",
+  "name": "AI Tutor Transcript Uploader POC",
   "version": "1.0.0",
-  "description": "A Chrome extension proof of concept",
+  "description": "POC Chrome extension to test sending transcript payloads to AI Tutor API",
   "permissions": [
     "activeTab",
     "storage"
+  ],
+  "host_permissions": [
+    "https://ai-tutor-v2-production.up.railway.app/*",
+    "http://localhost:3000/*"
   ],
   "action": {
     "default_popup": "popup.html",

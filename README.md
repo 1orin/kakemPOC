@@ -1,15 +1,15 @@
-# KakemPOC Chrome Extension
+# AI Tutor Transcript Uploader - Proof of Concept
 
-A Chrome extension proof of concept with a complete structure including popup, background service worker, and content scripts.
+A Chrome extension proof of concept to test sending transcript payloads to the AI Tutor 2.0 API.
 
 ## Features
 
-- Modern Manifest V3 architecture
-- Popup interface with interactive controls
-- Background service worker for persistent logic
-- Content script for page interaction
-- Chrome storage integration
-- Clean, responsive UI
+- Send transcript data to AI Tutor API (production or local)
+- Test all required and optional fields
+- Handle all API response types (201, 200, 400, 404, 429, 500)
+- Display formatted JSON responses
+- Clean, intuitive test interface
+- Environment switching (production/local)
 
 ## Project Structure
 
@@ -51,123 +51,128 @@ kakemPOC/
    - Click the extensions icon (puzzle piece) in Chrome toolbar
    - Find "KakemPOC Extension" and click the pin icon
 
+## API Configuration
+
+### Endpoints
+
+- **Production**: `https://ai-tutor-v2-production.up.railway.app/api/transcript/upload`
+- **Local**: `http://localhost:3000/api/transcript/upload`
+
+### Required Fields
+
+| Field | Type | Validation | Description |
+|-------|------|------------|-------------|
+| `teacherCode` | string | `TEACH###` format | Unique teacher identifier |
+| `courseName` | string | 1-200 chars | Course name |
+| `lessonTitle` | string | 1-200 chars | Lesson title |
+| `transcript` | string | 10-100,000 chars | Raw transcript text |
+| `capturedAt` | string | ISO 8601 datetime | Auto-generated timestamp |
+
+### Optional Metadata
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `metadata.duration` | number | Recording duration in seconds |
+| `metadata.source` | string | Source of the transcript (e.g., "Google Meet") |
+
 ## Usage
 
-### Popup Interface
+### Testing the API
 
-Click the extension icon to open the popup, which provides:
+1. Click the extension icon to open the popup
+2. Select environment (Production or Local)
+3. Fill in the required fields (pre-filled with test data)
+4. Optionally add metadata (duration, source)
+5. Click "Send Transcript"
+6. View the response in the Response section
 
-- **Perform Action**: Sends a message to the content script to display a banner on the current page
-- **Clear Data**: Clears all stored data in Chrome storage
-- **Input Field**: Save and retrieve data using Chrome's sync storage
-- **Status Display**: Shows the current status of operations
+### Response Types
 
-### Content Script
-
-The content script runs automatically on all web pages and:
-- Listens for messages from the popup
-- Can interact with the page DOM
-- Displays banners and notifications on the page
-- Monitors page events
-
-### Background Service Worker
-
-Runs persistently in the background and:
-- Handles extension installation events
-- Manages messages between different parts of the extension
-- Monitors tab updates
-- Stores and retrieves data
+- **201 Created**: New transcript created successfully
+- **200 OK**: Transcript appended to existing pending transcript
+- **400 Bad Request**: Validation error (check details)
+- **404 Not Found**: Invalid teacher code
+- **429 Too Many Requests**: Rate limit exceeded (10 requests per 15 min)
+- **500 Internal Server Error**: Server error (contact API developer)
 
 ## Development
 
+### Key Files
+
+- **manifest.json**: Extension configuration with API host permissions
+- **popup.html**: Test interface UI
+- **popup.js**: API call logic and response handling
+- **styles.css**: UI styling
+- **background.js**: Background service worker
+- **content.js**: Content script (not used in this POC)
+
 ### Modifying the Extension
 
-1. Edit the relevant files (`popup.js`, `content.js`, `background.js`, etc.)
+1. Edit the relevant files
 2. Go to `chrome://extensions/`
 3. Click the refresh icon on the extension card
 4. Test your changes
-
-### Key Files
-
-- **manifest.json**: Configure permissions, scripts, and extension metadata
-- **popup.js**: Add popup interaction logic
-- **content.js**: Add page manipulation and monitoring features
-- **background.js**: Add background processing and event handlers
-- **styles.css**: Customize the popup appearance
 
 ### Permissions
 
 Current permissions in `manifest.json`:
 - `activeTab`: Access to the currently active tab
-- `storage`: Chrome storage API for data persistence
+- `storage`: Chrome storage API
+- `host_permissions`: API access for both production and local endpoints
 
-Add more permissions as needed for your use case.
+## Testing Scenarios
 
-## Common Customizations
+### Test Case 1: Successful Upload (New Transcript)
+Expected: 201 Created response with `pendingTranscriptId`
 
-### Add New Permissions
+### Test Case 2: Successful Append
+Upload the same transcript twice within 2 hours.
+Expected: First upload returns 201, second upload returns 200
 
-Edit `manifest.json` and add to the `permissions` array:
-```json
-"permissions": [
-  "activeTab",
-  "storage",
-  "notifications",  // Add notification support
-  "tabs"            // Add full tab access
-]
-```
+### Test Case 3: Validation Error
+Clear the teacher code field or use invalid format.
+Expected: 400 Bad Request with validation details
 
-### Change Content Script Matching
+### Test Case 4: Invalid Teacher
+Use a non-existent teacher code (e.g., "TEACH999").
+Expected: 404 Not Found
 
-Edit `manifest.json` to run content scripts on specific sites:
-```json
-"content_scripts": [
-  {
-    "matches": ["https://example.com/*"],
-    "js": ["content.js"]
-  }
-]
-```
+### Test Case 5: Rate Limiting
+Send more than 10 requests rapidly.
+Expected: 429 Too Many Requests with `retryAfter` value
 
-### Add Additional Scripts
-
-Edit `manifest.json` to include more JavaScript files:
-```json
-"content_scripts": [
-  {
-    "matches": ["<all_urls>"],
-    "js": ["content.js", "utils.js", "helper.js"]
-  }
-]
-```
+### Test Case 6: Short Transcript
+Use a transcript with less than 10 characters.
+Expected: 400 Bad Request with transcript validation error
 
 ## Debugging
 
 ### View Console Logs
 
 - **Popup**: Right-click on popup → Inspect
-- **Background**: Go to `chrome://extensions/` → Click "service worker" under your extension
-- **Content Script**: Open DevTools on any webpage (F12) → Console tab
+- **Background**: Go to `chrome://extensions/` → Click "service worker"
+- **Network**: Use the Network tab in popup DevTools to see requests/responses
 
 ### Common Issues
 
-1. **Extension not loading**: Check `manifest.json` for syntax errors
-2. **Content script not running**: Check the `matches` pattern in manifest
-3. **Permission errors**: Add required permissions to `manifest.json`
-4. **Icon warnings**: Add icon files to the `icons/` directory
+1. **CORS errors**: Ensure the API has `chrome-extension://*` in allowed origins
+2. **404 errors**: Verify the API endpoint URL is correct
+3. **Teacher not found**: Use a valid teacher code (contact API admin)
+4. **Network error**: Check internet connection and API server status
+5. **Icon warnings**: Icon files are optional for development
 
-## Publishing
+## Next Steps
 
-To publish to the Chrome Web Store:
+This is a proof of concept for testing the API. To build the full extension:
 
-1. Add proper icons (16x16, 48x48, 128x128)
-2. Update extension name, description, and version in `manifest.json`
-3. Create promotional images and screenshots
-4. Zip the extension directory (excluding `.git` and other dev files)
-5. Upload to [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole)
-6. Pay the one-time developer fee ($5)
-7. Fill out the store listing
-8. Submit for review
+1. Implement real transcript capture from Google Meet or other sources
+2. Add authentication/authorization if required
+3. Store teacher credentials securely
+4. Add automatic transcript detection and upload
+5. Implement retry logic for failed uploads
+6. Add user notifications for upload status
+7. Create proper extension icons
+8. Test thoroughly before production use
 
 ## Resources
 
